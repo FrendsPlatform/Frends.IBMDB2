@@ -30,6 +30,7 @@
         {
             try
             {
+                CliDriverLocator.EnsureAvailable();
                 using var connection = new DB2Connection(input.ConnectionString);
                 connection.Open();
                 var command = connection.CreateCommand();
