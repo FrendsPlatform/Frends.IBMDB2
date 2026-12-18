@@ -9,7 +9,7 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 currentPath=$(dirname "$(readlink -f "$0")")
-sourcePath="$currentPath/linux-x64"
+sourcePath="$currentPath/linux-x64/clidriver"
 libsPath="/opt/frends-db2-clidriver"
 
 # libdb2.so depends on the system libxml2 (libxml2.so.2)
@@ -39,20 +39,22 @@ if [[ ! -d "$sourcePath" ]]; then
 fi
 
 echo "Copying Db2 libraries from $sourcePath to $libsPath"
+rm -rf "$libsPath"
 mkdir -p "$libsPath"
 cp -r "$sourcePath"/. "$libsPath"/
 
 # The IBM managed driver looks for the clidriver in <path before first "/lib">/buildTransitive/clidriver/lib.
 # For the agent data directory /var/lib/frends-system-data/... this resolves to /var/buildTransitive/clidriver/lib.
 fallbackDir="/var/buildTransitive/clidriver"
-mkdir -p "$fallbackDir"
-ln -sfn "$libsPath" "$fallbackDir/lib"
-echo "Linked $fallbackDir/lib -> $libsPath"
+mkdir -p "$(dirname "$fallbackDir")"
+rm -rf "$fallbackDir"
+ln -sfn "$libsPath" "$fallbackDir"
+echo "Linked $fallbackDir -> $libsPath"
 
 # Add the library path to the agent's environment
 overrideDir="/etc/systemd/system/frends-agent.service.d"
 mkdir -p "$overrideDir"
-printf '[Service]\nEnvironment="LD_LIBRARY_PATH=%s"\n' "$libsPath" > "$overrideDir/frends-db2.conf"
+printf '[Service]\nEnvironment="LD_LIBRARY_PATH=%s/lib"\n' "$libsPath" > "$overrideDir/frends-db2.conf"
 
 echo "Reloading systemd..."
 systemctl daemon-reload

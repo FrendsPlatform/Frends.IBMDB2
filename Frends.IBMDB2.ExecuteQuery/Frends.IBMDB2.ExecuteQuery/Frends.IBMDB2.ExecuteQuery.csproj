@@ -4,7 +4,7 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<ProcessorArchitecture>amd64</ProcessorArchitecture>
 		<LangVersion>Latest</LangVersion>
-		<Version>2.0.8</Version>
+		<Version>2.0.9</Version>
 		<Authors>Frends</Authors>
 		<Copyright>Frends</Copyright>
 		<Company>Frends</Company>
@@ -45,22 +45,20 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<!-- Native assets are flattened by RID-specific publish, so files with duplicate names (icc folders, CRT copies) are left out of the package. They are still used from the repo by the Linux install script. -->
-		<None Include="binaries\linux-x64\**" Exclude="binaries\linux-x64\icc\**" Pack="true" PackagePath="runtimes/linux-x64/native/%(RecursiveDir)%(Filename)%(Extension)" Link="runtimes\linux-x64\native\%(RecursiveDir)%(Filename)%(Extension)">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-		<None Include="binaries\win-x64\**" Exclude="binaries\win-x64\icc64\**;binaries\win-x64\amd64.VC12.CRT\**" Pack="true" PackagePath="runtimes/win-x64/native/%(RecursiveDir)%(Filename)%(Extension)" Link="runtimes\win-x64\native\%(RecursiveDir)%(Filename)%(Extension)">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
 		<!-- The managed drivers must not be packed under runtimes/<rid>/lib: a RID-specific lib asset replaces the whole lib/net8.0 group, so the Task assembly itself would be dropped on RID-specific publish. -->
 		<None Include="binaries\managed\linux-x64\IBM.Data.Db2.dll" Pack="true" PackagePath="runtimes/linux-x64/native/" Link="runtimes\linux-x64\native\IBM.Data.Db2.dll">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
-		<None Include="binaries\managed\win-x64\IBM.Data.Db2.dll" Pack="true" PackagePath="runtimes/win-x64/native/" Link="runtimes\win-x64\native\IBM.Data.Db2.dll">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
 		<None Include="binaries\linux_install_db2_deps.sh" Pack="true" PackagePath="/" />
 	</ItemGroup>
+
+	<!-- The Windows clidriver needs its folder structure (bin, cfg, msg, ...), but RID-specific publish flattens native assets. It is therefore packed as one zip and extracted by the Task at runtime. The Linux clidriver is installed from the repository with linux_install_db2_deps.sh. -->
+	<Target Name="ZipWindowsClidriver" BeforeTargets="_GetPackageFiles">
+		<ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)/binaries/win-x64" DestinationFile="$(IntermediateOutputPath)clidriver-win-x64.zip" Overwrite="true" />
+		<ItemGroup>
+			<None Include="$(IntermediateOutputPath)clidriver-win-x64.zip" Pack="true" PackagePath="runtimes/win-x64/native/" />
+		</ItemGroup>
+	</Target>
 
 	<ItemGroup>
 		<PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.556">
