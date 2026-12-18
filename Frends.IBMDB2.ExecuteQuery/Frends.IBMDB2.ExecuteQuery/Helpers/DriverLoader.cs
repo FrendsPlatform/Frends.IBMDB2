@@ -32,7 +32,9 @@ internal static class DriverLoader
             {
                 // The driver expects clidriver\bin next to IBM.Data.Db2.dll, so it is loaded from the extracted folder.
                 var extracted = ExtractWindowsClidriver(baseDir);
-                AddToPath(Path.Combine(extracted, "clidriver", "bin"));
+                var binDir = Path.Combine(extracted, "clidriver", "bin");
+                AddToPath(binDir);
+                VerifyWindowsClidriver(baseDir, extracted, binDir);
                 managedPath = Path.Combine(extracted, DriverAssemblyName + ".dll");
             }
             else
@@ -85,6 +87,54 @@ internal static class DriverLoader
 
         return target;
     }
+
+    // Fails early with a detailed report (missing/removed files, failing DLL and Win32 error) instead of a generic DllNotFoundException.
+    private static void VerifyWindowsClidriver(string baseDir, string extracted, string binDir)
+    {
+        var dbApp = Path.Combine(binDir, "db2app64.dll");
+        var handle = LoadLibraryEx(dbApp, IntPtr.Zero, LoadWithAlteredSearchPath);
+        if (handle != IntPtr.Zero) return;
+
+        var error = Marshal.GetLastWin32Error();
+        var report = new System.Text.StringBuilder();
+        report.AppendLine($"Unable to load '{dbApp}' (Win32 error {error}: {new System.ComponentModel.Win32Exception(error).Message}).");
+        report.AppendLine($"Agent user: {Environment.UserDomainName}\\{Environment.UserName}; extraction folder: {extracted}.");
+
+        var zipPath = Array.Find(
+            new[] { Path.Combine(baseDir, "clidriver-win-x64.zip"), Path.Combine(baseDir, "runtimes", "win-x64", "native", "clidriver-win-x64.zip") },
+            File.Exists);
+        if (zipPath != null)
+        {
+            using var zip = ZipFile.OpenRead(zipPath);
+            foreach (var entry in zip.Entries)
+            {
+                if (string.IsNullOrEmpty(entry.Name)) continue;
+                var file = Path.Combine(extracted, entry.FullName.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(file))
+                    report.AppendLine($"MISSING (removed by antivirus or never extracted): {entry.FullName}");
+                else if (new FileInfo(file).Length != entry.Length)
+                    report.AppendLine($"SIZE MISMATCH (modified or truncated): {entry.FullName}");
+            }
+        }
+
+        if (Directory.Exists(binDir))
+        {
+            foreach (var dll in Directory.GetFiles(binDir, "*.dll"))
+            {
+                var h = LoadLibraryEx(dll, IntPtr.Zero, LoadWithAlteredSearchPath);
+                if (h != IntPtr.Zero) continue;
+                var e = Marshal.GetLastWin32Error();
+                report.AppendLine($"Cannot load {Path.GetFileName(dll)}: Win32 error {e} ({new System.ComponentModel.Win32Exception(e).Message})");
+            }
+        }
+
+        throw new DllNotFoundException(report.ToString());
+    }
+
+    private const uint LoadWithAlteredSearchPath = 0x8;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadLibraryEx(string fileName, IntPtr file, uint flags);
 
     private static void AddToPath(string directory)
     {
