@@ -92,8 +92,16 @@ internal static class DriverLoader
     private static void VerifyWindowsClidriver(string baseDir, string extracted, string binDir)
     {
         var dbApp = Path.Combine(binDir, "db2app64.dll");
-        PreloadDependencies(binDir);
-        var handle = LoadLibraryEx(dbApp, IntPtr.Zero, LoadWithAlteredSearchPath);
+        var handle = IntPtr.Zero;
+
+        // Freshly extracted files may be briefly locked or scanned by security software, so retry before failing.
+        for (var attempt = 0; attempt < 10 && handle == IntPtr.Zero; attempt++)
+        {
+            if (attempt > 0) System.Threading.Thread.Sleep(500);
+            PreloadDependencies(binDir);
+            handle = LoadLibraryEx(dbApp, IntPtr.Zero, LoadWithAlteredSearchPath);
+        }
+
         if (handle != IntPtr.Zero) return;
 
         var error = Marshal.GetLastWin32Error();
