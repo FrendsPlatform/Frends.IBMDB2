@@ -12,9 +12,9 @@ You can install the Task via frends UI Task View.
 
 ### Native libraries (IBM Db2 clidriver)
 
-The Task package contains the IBM Db2 clidriver (v11.5.9, from the official IBM download site) for both platforms, together with the matching managed `IBM.Data.Db2` drivers. The sources are kept in the `binaries` folder and packed under `runtimes/<rid>/native` and `runtimes/<rid>/lib/net8.0`.
+The Task package contains the IBM Db2 clidriver (v11.5.9, from the official IBM download site) for both platforms, together with the matching managed `IBM.Data.Db2` drivers. The sources are kept in the `binaries` folder and packed under `runtimes/<rid>/native`.
 
-- **Windows agents:** nothing to install. The Task adds `runtimes\win-x64\native` to `PATH` at runtime. The Microsoft Visual C++ 2013 runtime DLLs are bundled.
+- **Windows agents:** nothing to install. The Task adds its folder and `runtimes\win-x64\native` to `PATH` at runtime. The Microsoft Visual C++ 2013 runtime DLLs are bundled.
 - **Linux agents:** the native libraries must be installed once per agent, because the agent doesn't search `runtimes/` for native libraries. Copy `binaries/linux_install_db2_deps.sh` and the `binaries/linux-x64` folder to the agent host (keep them side by side) and run as root:
 
   ```bash

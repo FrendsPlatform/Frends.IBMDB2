@@ -27,11 +27,20 @@ internal static class DriverLoader
             var rid = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "win-x64" : "linux-x64";
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                AddToPath(baseDir);
                 AddToPath(Path.Combine(baseDir, "runtimes", rid, "native"));
+            }
 
-            var managedPath = Path.Combine(baseDir, "runtimes", rid, "lib", "net8.0", DriverAssemblyName + ".dll");
+            // A RID-specific publish flattens native assets to the root; otherwise they stay under runtimes/<rid>/native.
+            var candidates = new[]
+            {
+                Path.Combine(baseDir, DriverAssemblyName + ".dll"),
+                Path.Combine(baseDir, "runtimes", rid, "native", DriverAssemblyName + ".dll"),
+            };
+            var managedPath = Array.Find(candidates, File.Exists);
             AssemblyLoadContext.Default.Resolving += (context, name) =>
-                name.Name == DriverAssemblyName && File.Exists(managedPath)
+                name.Name == DriverAssemblyName && managedPath != null
                     ? context.LoadFromAssemblyPath(managedPath)
                     : null;
 
@@ -41,8 +50,7 @@ internal static class DriverLoader
 
     private static void AddToPath(string directory)
     {
-        if (!Directory.Exists(directory))
-            throw new DirectoryNotFoundException($"Db2 native libraries folder was not found: {directory}");
+        if (!Directory.Exists(directory)) return;
 
         var current = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
         if (current.IndexOf(directory, StringComparison.OrdinalIgnoreCase) < 0)
