@@ -12,6 +12,27 @@ currentPath=$(dirname "$(readlink -f "$0")")
 sourcePath="$currentPath/linux-x64"
 libsPath="/opt/frends-db2-clidriver"
 
+# libdb2.so depends on the system libxml2 (libxml2.so.2)
+if ! ldconfig -p | grep -q "libxml2.so.2"; then
+  echo "libxml2 not found, installing..."
+  if command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq && apt-get install -y -qq libxml2
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y libxml2
+  elif command -v yum >/dev/null 2>&1; then
+    yum install -y libxml2
+  elif command -v zypper >/dev/null 2>&1; then
+    zypper --non-interactive install libxml2
+  else
+    echo "Could not detect a package manager. Please install libxml2 manually."
+    exit 1
+  fi
+  if ! ldconfig -p | grep -q "libxml2.so.2"; then
+    echo "libxml2 installation failed. Please install libxml2 manually."
+    exit 1
+  fi
+fi
+
 if [[ ! -d "$sourcePath" ]]; then
   echo "Source folder $sourcePath not found"
   exit 1

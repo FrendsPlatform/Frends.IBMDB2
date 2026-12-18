@@ -23,7 +23,7 @@ The Task package contains the IBM Db2 clidriver (v11.5.9, from the official IBM 
 
   The script copies the libraries to `/opt/frends-db2-clidriver`, links `/var/buildTransitive/clidriver/lib` to it (a location the IBM driver looks for when the agent runs from `/var/lib/...`), sets `LD_LIBRARY_PATH` for `frends-agent` in a systemd drop-in (`/etc/systemd/system/frends-agent.service.d/frends-db2.conf`) and restarts the agent. The restart is needed because `LD_LIBRARY_PATH` is read only when the process starts.
 
-  The system package `libxml2` is also required. If the agent's data directory isn't under `/var/lib`, the link has to point to `<path before the first "/lib">/buildTransitive/clidriver/lib` instead. Only one `LD_LIBRARY_PATH` setting is applied to the service, so if other tasks (e.g. SAP) set it in another drop-in, combine the paths in one `Environment` line.
+  The script also installs the system package `libxml2` (required by the driver) if it's missing. If the agent's data directory isn't under `/var/lib`, the link has to point to `<path before the first "/lib">/buildTransitive/clidriver/lib` instead. Only one `LD_LIBRARY_PATH` setting is applied to the service, so if other tasks (e.g. SAP) set it in another drop-in, combine the paths in one `Environment` line.
 
 ## Building
 
