@@ -4,7 +4,7 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<ProcessorArchitecture>amd64</ProcessorArchitecture>
 		<LangVersion>Latest</LangVersion>
-		<Version>2.0.10</Version>
+		<Version>2.0.11</Version>
 		<Authors>Frends</Authors>
 		<Copyright>Frends</Copyright>
 		<Company>Frends</Company>

@@ -92,6 +92,7 @@ internal static class DriverLoader
     private static void VerifyWindowsClidriver(string baseDir, string extracted, string binDir)
     {
         var dbApp = Path.Combine(binDir, "db2app64.dll");
+        PreloadDependencies(binDir);
         var handle = LoadLibraryEx(dbApp, IntPtr.Zero, LoadWithAlteredSearchPath);
         if (handle != IntPtr.Zero) return;
 
@@ -129,6 +130,28 @@ internal static class DriverLoader
         }
 
         throw new DllNotFoundException(report.ToString());
+    }
+
+    // Some environments fail to resolve the clidriver's inter-DLL dependencies by search path, so load them explicitly.
+    // DLLs are retried until no more progress, which yields a valid dependency order.
+    private static void PreloadDependencies(string binDir)
+    {
+        if (!Directory.Exists(binDir)) return;
+
+        var pending = new System.Collections.Generic.List<string>(Directory.GetFiles(binDir, "*.dll"));
+        pending.RemoveAll(p => Path.GetFileName(p).Equals("db2app64.dll", StringComparison.OrdinalIgnoreCase));
+        bool progress;
+        do
+        {
+            progress = false;
+            foreach (var dll in pending.ToArray())
+            {
+                if (LoadLibraryEx(dll, IntPtr.Zero, LoadWithAlteredSearchPath) == IntPtr.Zero) continue;
+                pending.Remove(dll);
+                progress = true;
+            }
+        }
+        while (progress && pending.Count > 0);
     }
 
     private const uint LoadWithAlteredSearchPath = 0x8;
