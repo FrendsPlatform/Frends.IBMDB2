@@ -3,6 +3,7 @@
     using System;
     using System.ComponentModel;
     using System.Data;
+    using System.Runtime.CompilerServices;
     using System.Threading;
     using System.Threading.Tasks;
     using Frends.IBMDB2.ExecuteQuery.Definitions;
@@ -30,7 +31,24 @@
         {
             try
             {
-                CliDriverLocator.EnsureAvailable();
+                DriverLoader.Initialize();
+                return await ExecuteQueryInternal(input, options, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                return ex.Handle(options);
+            }
+        }
+
+        // Kept separate so the Db2 types are not resolved before DriverLoader has registered the assembly resolver.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static async Task<Result> ExecuteQueryInternal(
+            Input input,
+            Options options,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
                 using var connection = new DB2Connection(input.ConnectionString);
                 connection.Open();
                 var command = connection.CreateCommand();

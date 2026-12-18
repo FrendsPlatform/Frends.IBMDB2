@@ -4,7 +4,7 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<ProcessorArchitecture>amd64</ProcessorArchitecture>
 		<LangVersion>Latest</LangVersion>
-		<Version>2.0.5</Version>
+		<Version>2.1.0</Version>
 		<Authors>Frends</Authors>
 		<Copyright>Frends</Copyright>
 		<Company>Frends</Company>
@@ -39,21 +39,25 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Net.IBM.Data.Db2-lnx" Version="6.0.0.500"
-			Condition="$([MSBuild]::IsOsPlatform('Linux'))" />
-		<PackageReference Include="Net.IBM.Data.Db2" Version="7.0.0.400"
-			Condition="$([MSBuild]::IsOsPlatform('Windows'))" />
+		<!-- Compile-time only. Both managed drivers (Linux and Windows) are shipped from binaries\managed
+		     and selected at runtime, so the package does not depend on the OS it was built on. -->
+		<PackageReference Include="Net.IBM.Data.Db2-lnx" Version="6.0.0.500" PrivateAssets="all" />
 	</ItemGroup>
 
-	<!-- The driver package only copies the clidriver through buildTransitive targets, which are not applied to
-	     consumers of this Task. Ship the native libraries as runtime assets; CliDriverLocator links them to the
-	     '[assembly folder]/clidriver/lib' location the driver expects. -->
-	<PropertyGroup Condition="$([MSBuild]::IsOsPlatform('Linux'))">
-		<Db2CliDriverDir>$(NuGetPackageRoot)net.ibm.data.db2-lnx/6.0.0.500/buildTransitive/clidriver/lib/</Db2CliDriverDir>
-	</PropertyGroup>
-	<ItemGroup Condition="$([MSBuild]::IsOsPlatform('Linux'))">
-		<Db2CliDriverLib Include="$(Db2CliDriverDir)**" Exclude="$(Db2CliDriverDir)libdb2.so.1" />
-		<None Include="@(Db2CliDriverLib)" Pack="true" PackagePath="runtimes/linux-x64/native/%(RecursiveDir)%(Filename)%(Extension)" Visible="false" />
+	<ItemGroup>
+		<None Include="binaries\linux-x64\**" Pack="true" PackagePath="runtimes/linux-x64/native/%(RecursiveDir)%(Filename)%(Extension)" Link="runtimes\linux-x64\native\%(RecursiveDir)%(Filename)%(Extension)">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Include="binaries\win-x64\**" Pack="true" PackagePath="runtimes/win-x64/native/%(RecursiveDir)%(Filename)%(Extension)" Link="runtimes\win-x64\native\%(RecursiveDir)%(Filename)%(Extension)">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Include="binaries\managed\linux-x64\IBM.Data.Db2.dll" Pack="true" PackagePath="runtimes/linux-x64/lib/net8.0/" Link="runtimes\linux-x64\lib\net8.0\IBM.Data.Db2.dll">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Include="binaries\managed\win-x64\IBM.Data.Db2.dll" Pack="true" PackagePath="runtimes/win-x64/lib/net8.0/" Link="runtimes\win-x64\lib\net8.0\IBM.Data.Db2.dll">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Include="binaries\linux_install_db2_deps.sh" Pack="true" PackagePath="/" />
 	</ItemGroup>
 
 	<ItemGroup>

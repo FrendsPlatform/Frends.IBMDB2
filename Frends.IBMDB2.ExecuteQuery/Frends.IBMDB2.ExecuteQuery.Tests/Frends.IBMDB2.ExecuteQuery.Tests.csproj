@@ -30,6 +30,10 @@
   </ItemGroup>
   
   <ItemGroup>
+	<PackageReference Include="Net.IBM.Data.Db2-lnx" Version="6.0.0.500" />
+  </ItemGroup>
+
+  <ItemGroup>
 	<ProjectReference Include="..\Frends.IBMDB2.ExecuteQuery\Frends.IBMDB2.ExecuteQuery.csproj" />
   </ItemGroup>
 
