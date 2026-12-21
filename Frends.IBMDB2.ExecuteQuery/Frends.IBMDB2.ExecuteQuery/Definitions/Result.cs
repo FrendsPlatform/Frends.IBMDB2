@@ -1,4 +1,4 @@
-﻿namespace Frends.IBMDB2.ExecuteQuery.Definitions;
+namespace Frends.IBMDB2.ExecuteQuery.Definitions;
 
 /// <summary>
 /// Result class usually contains properties of the return object.
