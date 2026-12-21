@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.0] - 2026-12-21
+- Fixed `DllNotFoundException` for the IBM Db2 native libraries on Linux and Windows agents. The Task package now ships the managed `IBM.Data.Db2` drivers and the IBM Db2 clidriver for both platforms.
+- NOTE: On Linux the driver requires the system preinstalled libraries `libxml2` and `libpam` (most distributions include them).
+
 ## [2.0.0] - 2026-10-25
 - **[Breaking Change]** Replaced `Result.ErrorMessage` with `Result.Error` object containing `Message` and `AdditionalInfo`.
 - **[Breaking Change]** Error messages are no longer prefixed with transaction rollback details; use `Options.ErrorMessageOnFailure` to override the message.

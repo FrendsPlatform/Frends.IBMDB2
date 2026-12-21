@@ -1,0 +1,40 @@
+name: ExecuteQuery
+
+# contents: write is needed for the release; the pipeline lowers it to read
+# for every job except release.
+permissions:
+  contents: write
+
+on:
+  push:
+    paths:
+      - 'Frends.IBMDB2.ExecuteQuery/**'
+      - '.github/workflows/ExecuteQuery.yml'
+  workflow_dispatch:
+    inputs:
+      workflow_mode:
+        description: 'Workflow mode: "work" builds, tests and publishes to the TEST feed, "main" builds, tests, publishes to the MAIN feed and creates a GitHub release, "release" builds (tests are skipped), publishes to the MAIN feed and creates a GitHub release. "main" and "release" can be run only from the default branch.'
+        type: choice
+        required: true
+        default: work
+        options:
+          - work
+          - main
+          - release
+
+jobs:
+  pipeline:
+    uses: FrendsPlatform/FrendsTasks/.github/workflows/official_task_pipeline.yml@main
+    with:
+      # Empty on push; the pipeline then derives the mode from the branch
+      # (default branch -> main, otherwise work).
+      workflow_mode: ${{ inputs.workflow_mode }}
+      # Tests need the Db2 docker container, so they run on Linux only.
+      os: lin
+      workdir: Frends.IBMDB2.ExecuteQuery
+      pretest_command: |
+        # libdb2.so needs libxml2.so.2, which Ubuntu 26.04 no longer ships. Extract it (and libicu74) from the Ubuntu 24.04 packages.
+        bash -c 'set -e; d=$HOME/xml2-compat; mkdir -p $d/debs; cd $d/debs; b=https://archive.ubuntu.com/ubuntu/pool/main; curl -fsSLO $b/libx/libxml2/libxml2_2.9.14+dfsg-1.3ubuntu3_amd64.deb; curl -fsSLO $b/i/icu/libicu74_74.2-1ubuntu3_amd64.deb; for f in *.deb; do dpkg -x $f $d/root; done'
+        docker run -h db2server --name db2server --restart=always --detach --privileged=true -p 50000:50000 --env-file ./Frends.IBMDB2.ExecuteQuery.Tests/lib/env_list.txt icr.io/db2_community/db2
+        "LD_LIBRARY_PATH=$env:GITHUB_WORKSPACE/Frends.IBMDB2.ExecuteQuery/Frends.IBMDB2.ExecuteQuery/binaries/linux-x64/clidriver/lib:$HOME/xml2-compat/root/usr/lib/x86_64-linux-gnu" | Out-File -FilePath $env:GITHUB_ENV -Append
+    secrets: inherit

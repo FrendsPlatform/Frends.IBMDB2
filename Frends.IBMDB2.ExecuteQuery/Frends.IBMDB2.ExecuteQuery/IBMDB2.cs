@@ -1,8 +1,9 @@
-﻿namespace Frends.IBMDB2.ExecuteQuery
+namespace Frends.IBMDB2.ExecuteQuery
 {
     using System;
     using System.ComponentModel;
     using System.Data;
+    using System.Runtime.CompilerServices;
     using System.Threading;
     using System.Threading.Tasks;
     using Frends.IBMDB2.ExecuteQuery.Definitions;
@@ -30,41 +31,52 @@
         {
             try
             {
-                using var connection = new DB2Connection(input.ConnectionString);
-                connection.Open();
-                var command = connection.CreateCommand();
-                command.CommandText = input.Query;
-
-                if (input.Parameters != null)
-                {
-                    foreach (var parameter in input.Parameters)
-                    {
-                        if (parameter.DataType is DataTypes.Auto)
-                        {
-                            command.Parameters.Add(
-                                parameterName: parameter.Name,
-                                value: parameter.Value);
-                        }
-                        else
-                        {
-                            var dbType = (DB2Type)Enum.Parse(typeof(DB2Type), parameter.DataType.ToString());
-                            var commandParameter = command.Parameters.Add(parameter.Name, dbType);
-                            commandParameter.Value = parameter.Value;
-                        }
-                    }
-                }
-
-                if (options.SqlTransactionIsolationLevel is TransactionIsolationLevel.None)
-                    return await ExecuteHandler(input, command, cancellationToken);
-
-                using var transaction = connection.BeginTransaction(GetIsolationLevel(options));
-                command.Transaction = transaction;
-                return await ExecuteHandler(input, command, cancellationToken);
+                DriverLoader.Initialize();
+                return await ExecuteQueryInternal(input, options, cancellationToken);
             }
             catch (Exception ex)
             {
                 return ex.Handle(options);
             }
+        }
+
+        // Kept separate so the Db2 types are not resolved before DriverLoader has loaded the driver.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static async Task<Result> ExecuteQueryInternal(
+            Input input,
+            Options options,
+            CancellationToken cancellationToken)
+        {
+            using var connection = new DB2Connection(input.ConnectionString);
+            connection.Open();
+            var command = connection.CreateCommand();
+            command.CommandText = input.Query;
+
+            if (input.Parameters != null)
+            {
+                foreach (var parameter in input.Parameters)
+                {
+                    if (parameter.DataType is DataTypes.Auto)
+                    {
+                        command.Parameters.Add(
+                            parameterName: parameter.Name,
+                            value: parameter.Value);
+                    }
+                    else
+                    {
+                        var dbType = (DB2Type)Enum.Parse(typeof(DB2Type), parameter.DataType.ToString());
+                        var commandParameter = command.Parameters.Add(parameter.Name, dbType);
+                        commandParameter.Value = parameter.Value;
+                    }
+                }
+            }
+
+            if (options.SqlTransactionIsolationLevel is TransactionIsolationLevel.None)
+                return await ExecuteHandler(input, command, cancellationToken);
+
+            using var transaction = connection.BeginTransaction(GetIsolationLevel(options));
+            command.Transaction = transaction;
+            return await ExecuteHandler(input, command, cancellationToken);
         }
 
         private static async Task<Result> ExecuteHandler(
