@@ -1,9 +1,7 @@
 # Changelog
 
-## [2.0.19] - 2026-12-21
+## [2.1.0] - 2026-12-21
 - Fixed `DllNotFoundException` for the IBM Db2 native libraries on Linux and Windows agents. The Task package now ships the managed `IBM.Data.Db2` drivers and the IBM Db2 clidriver for both platforms.
-- The Task loads its own `IBM.Data.Db2` driver into the Process load context, so a driver for another OS provided by the Agent or other Tasks is not used.
-- On Windows, if another IBM Db2 clidriver version is already loaded in the Agent process, the Task reuses it together with the `IBM.Data.Db2.dll` located next to it.
 - NOTE: On Linux the driver requires the system preinstalled libraries `libxml2` and `libpam` (most distributions include them).
 
 ## [2.0.0] - 2026-10-25
