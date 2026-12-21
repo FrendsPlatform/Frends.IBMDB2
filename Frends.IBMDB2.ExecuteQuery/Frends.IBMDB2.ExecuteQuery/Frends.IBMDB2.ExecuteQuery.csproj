@@ -52,7 +52,7 @@
 	     flattens native assets. Each platform is therefore packed as one zip and extracted by the Task at runtime. -->
 	<Target Name="ZipClidrivers" BeforeTargets="_GetPackageFiles">
 		<Error Condition="!Exists('$(MSBuildProjectDirectory)/binaries/win-x64/clidriver/bin/db2app64.dll') Or !Exists('$(MSBuildProjectDirectory)/binaries/win-x64/IBM.Data.Db2.dll')" Text="The Windows IBM Db2 clidriver is incomplete in binaries/win-x64 (db2app64.dll missing). Make sure the binaries are committed and checked out." />
-		<Error Condition="!Exists('$(MSBuildProjectDirectory)/binaries/linux-x64/clidriver/lib/libdb2.so') Or !Exists('$(MSBuildProjectDirectory)/binaries/linux-x64/clidriver/bin') Or !Exists('$(MSBuildProjectDirectory)/binaries/linux-x64/IBM.Data.Db2.dll')" Text="The Linux IBM Db2 clidriver is incomplete in binaries/linux-x64. Make sure the binaries are committed and checked out." />
+		<Error Condition="!Exists('$(MSBuildProjectDirectory)/binaries/linux-x64/clidriver/lib/libdb2.so') Or !Exists('$(MSBuildProjectDirectory)/binaries/linux-x64/clidriver/lib/libDB2xml4c.so.58') Or !Exists('$(MSBuildProjectDirectory)/binaries/linux-x64/IBM.Data.Db2.dll')" Text="The Linux IBM Db2 clidriver is incomplete in binaries/linux-x64. Make sure the binaries are committed and checked out." />
 		<ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)/binaries/win-x64" DestinationFile="$(IntermediateOutputPath)clidriver-win-x64.zip" Overwrite="true" />
 		<ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)/binaries/linux-x64" DestinationFile="$(IntermediateOutputPath)clidriver-linux-x64.zip" Overwrite="true" />
 		<ItemGroup>

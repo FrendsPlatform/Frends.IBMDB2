@@ -14,6 +14,7 @@ using System.Runtime.Loader;
 internal static class DriverLoader
 {
     private const string DriverAssemblyName = "IBM.Data.Db2";
+    private const uint LoadWithAlteredSearchPath = 0x8;
     private static readonly object Lock = new();
     private static bool initialized;
     private static IntPtr linuxDb2Handle;
@@ -165,6 +166,7 @@ internal static class DriverLoader
         AddToPath(binDir);
         return TryLoadWindowsClidriver(zipPath, extracted, binDir);
     }
+
     // Returns null when the driver loads, otherwise a detailed report (missing/removed files, failing DLLs and Win32 errors).
     private static string TryLoadWindowsClidriver(string zipPath, string extracted, string binDir)
     {
@@ -203,6 +205,7 @@ internal static class DriverLoader
 
         return report.ToString();
     }
+
     // Some environments fail to resolve the clidriver's inter-DLL dependencies by search path, so load them explicitly.
     // DLLs are retried until no more progress, which yields a valid dependency order.
     private static string PreloadDependencies(string binDir)
@@ -293,8 +296,6 @@ internal static class DriverLoader
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr GetModuleHandle(string moduleName);
-
-    private const uint LoadWithAlteredSearchPath = 0x8;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadLibraryEx(string fileName, IntPtr file, uint flags);
