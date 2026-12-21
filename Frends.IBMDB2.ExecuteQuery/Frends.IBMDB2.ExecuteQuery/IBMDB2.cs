@@ -47,43 +47,36 @@ namespace Frends.IBMDB2.ExecuteQuery
             Options options,
             CancellationToken cancellationToken)
         {
-            try
-            {
-                using var connection = new DB2Connection(input.ConnectionString);
-                connection.Open();
-                var command = connection.CreateCommand();
-                command.CommandText = input.Query;
+            using var connection = new DB2Connection(input.ConnectionString);
+            connection.Open();
+            var command = connection.CreateCommand();
+            command.CommandText = input.Query;
 
-                if (input.Parameters != null)
+            if (input.Parameters != null)
+            {
+                foreach (var parameter in input.Parameters)
                 {
-                    foreach (var parameter in input.Parameters)
+                    if (parameter.DataType is DataTypes.Auto)
                     {
-                        if (parameter.DataType is DataTypes.Auto)
-                        {
-                            command.Parameters.Add(
-                                parameterName: parameter.Name,
-                                value: parameter.Value);
-                        }
-                        else
-                        {
-                            var dbType = (DB2Type)Enum.Parse(typeof(DB2Type), parameter.DataType.ToString());
-                            var commandParameter = command.Parameters.Add(parameter.Name, dbType);
-                            commandParameter.Value = parameter.Value;
-                        }
+                        command.Parameters.Add(
+                            parameterName: parameter.Name,
+                            value: parameter.Value);
+                    }
+                    else
+                    {
+                        var dbType = (DB2Type)Enum.Parse(typeof(DB2Type), parameter.DataType.ToString());
+                        var commandParameter = command.Parameters.Add(parameter.Name, dbType);
+                        commandParameter.Value = parameter.Value;
                     }
                 }
+            }
 
-                if (options.SqlTransactionIsolationLevel is TransactionIsolationLevel.None)
-                    return await ExecuteHandler(input, command, cancellationToken);
-
-                using var transaction = connection.BeginTransaction(GetIsolationLevel(options));
-                command.Transaction = transaction;
+            if (options.SqlTransactionIsolationLevel is TransactionIsolationLevel.None)
                 return await ExecuteHandler(input, command, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                return ex.Handle(options);
-            }
+
+            using var transaction = connection.BeginTransaction(GetIsolationLevel(options));
+            command.Transaction = transaction;
+            return await ExecuteHandler(input, command, cancellationToken);
         }
 
         private static async Task<Result> ExecuteHandler(
