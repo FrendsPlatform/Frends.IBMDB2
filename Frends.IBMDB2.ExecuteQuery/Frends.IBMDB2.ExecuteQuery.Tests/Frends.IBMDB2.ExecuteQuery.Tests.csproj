@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -30,7 +30,9 @@
   </ItemGroup>
   
   <ItemGroup>
-	<PackageReference Include="Net.IBM.Data.Db2-lnx" Version="6.0.0.500" />
+	<!-- The Task references the driver at compile time only, so the tests (Linux only) get the shipped Linux driver and clidriver directly. -->
+	<Reference Include="IBM.Data.Db2" HintPath="..\Frends.IBMDB2.ExecuteQuery\binaries\linux-x64\IBM.Data.Db2.dll" />
+	<None Include="..\Frends.IBMDB2.ExecuteQuery\binaries\linux-x64\clidriver\**" Link="clidriver\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

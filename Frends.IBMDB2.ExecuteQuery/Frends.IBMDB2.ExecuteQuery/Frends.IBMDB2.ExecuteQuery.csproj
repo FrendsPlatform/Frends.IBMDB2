@@ -4,7 +4,7 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<ProcessorArchitecture>amd64</ProcessorArchitecture>
 		<LangVersion>Latest</LangVersion>
-		<Version>2.0.17</Version>
+		<Version>2.0.18</Version>
 		<Authors>Frends</Authors>
 		<Copyright>Frends</Copyright>
 		<Company>Frends</Company>
@@ -41,11 +41,7 @@
 	<ItemGroup>
 		<!-- Compile-time only. Both managed drivers (Linux and Windows) are shipped inside the clidriver zips
 		     and selected at runtime, so the package does not depend on the OS it was built on. -->
-		<PackageReference Include="Net.IBM.Data.Db2-lnx" Version="6.0.0.500" PrivateAssets="all" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<None Include="binaries\linux_install_db2_deps.sh" Pack="true" PackagePath="/" />
+		<Reference Include="IBM.Data.Db2" HintPath="binaries\linux-x64\IBM.Data.Db2.dll" Private="false" />
 	</ItemGroup>
 
 	<!-- The clidriver needs its folder structure (bin, cfg, lib, msg, ...) and the managed driver next to it, but RID-specific publish

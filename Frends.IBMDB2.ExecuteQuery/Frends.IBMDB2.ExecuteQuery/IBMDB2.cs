@@ -1,4 +1,4 @@
-﻿namespace Frends.IBMDB2.ExecuteQuery
+namespace Frends.IBMDB2.ExecuteQuery
 {
     using System;
     using System.ComponentModel;
@@ -40,7 +40,7 @@
             }
         }
 
-        // Kept separate so the Db2 types are not resolved before DriverLoader has registered the assembly resolver.
+        // Kept separate so the Db2 types are not resolved before DriverLoader has loaded the driver.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static async Task<Result> ExecuteQueryInternal(
             Input input,

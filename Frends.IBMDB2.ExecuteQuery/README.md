@@ -12,13 +12,13 @@ You can install the Task via frends UI Task View.
 
 ### Native libraries (IBM Db2 clidriver)
 
-The IBM Db2 clidriver (taken unchanged from the `Net.IBM.Data.Db2` / `Net.IBM.Data.Db2-lnx` NuGet packages, v11.5.9) and the matching managed `IBM.Data.Db2` drivers for both platforms are kept in the `binaries` folder. Each platform is packed as one zip (`runtimes/<rid>/native/clidriver-<rid>.zip`). At runtime the Task extracts it once and loads the driver from the first location where it can be loaded: `<Task folder>/db2-clidriver`, `<Agent folder>/db2-clidriver`, the common application data folder (`%ProgramData%` on Windows) and finally the temp folder. If none works, the error lists the reason for each location.
+The IBM Db2 clidriver (taken unchanged from the `Net.IBM.Data.Db2` / `Net.IBM.Data.Db2-lnx` NuGet packages, v11.5.9) and the matching managed `IBM.Data.Db2` drivers for both platforms are kept in the `binaries` folder. Each platform is packed as one zip (`runtimes/<rid>/native/clidriver-<rid>.zip`). At runtime the Task extracts it once to `<Task folder>/db2-clidriver` (or the temp folder if the Task folder is not usable) and loads the driver from there. If neither works, the error lists the reason for each location.
 
 - **Windows agents:** nothing to install. The Microsoft Visual C++ 2013 runtime DLLs are bundled.
-- **Linux agents:** nothing to install from the Task, and no `LD_LIBRARY_PATH` or Agent restart is needed. The driver requires the system libraries `libxml2.so.2` and `libpam.so.0`, which most distributions already have. If they're missing, the Task error says so. Install them with your package manager or run the bundled script (from the Task package or `binaries/`) as root:
+- **Linux agents:** nothing to install from the Task, and no `LD_LIBRARY_PATH` or Agent restart is needed. The driver requires the system libraries `libxml2.so.2` and `libpam.so.0`, which most distributions already have. If they're missing, the Task error says so. Install them with your package manager, e.g.:
 
   ```bash
-  sudo bash linux_install_db2_deps.sh
+  sudo apt install libxml2 libpam0g
   ```
 
   Note that recent distributions (e.g. Ubuntu 25.10 and newer) no longer ship `libxml2.so.2`.
@@ -72,6 +72,7 @@ Run these in PowerShell from the repository folder `Frends.IBMDB2.ExecuteQuery` 
    ```powershell
    docker rm -f db2server
    ```
+
 ### Create a NuGet package
 
 `dotnet pack --configuration Release`
