@@ -47,30 +47,84 @@ internal static class DriverLoader
                         File.Exists);
             }
 
-            AssemblyLoadContext.Default.Resolving += (context, name) =>
+            if (managedPath != null)
             {
-                if (name.Name != DriverAssemblyName || managedPath == null) return null;
+                // The Agent loads each Process into its own load context, which may resolve IBM.Data.Db2 to a different build
+                // (e.g. the Windows one). Loading the driver into that context up front makes the runtime bind to it first.
+                var taskContext = AssemblyLoadContext.GetLoadContext(typeof(DriverLoader).Assembly) ?? AssemblyLoadContext.Default;
+                var driver = LoadDriver(taskContext, managedPath);
+                Func<AssemblyLoadContext, AssemblyName, Assembly> resolve = (_, name) => name.Name == DriverAssemblyName ? driver : null;
+                taskContext.Resolving += resolve;
+                if (taskContext != AssemblyLoadContext.Default) AssemblyLoadContext.Default.Resolving += resolve;
+            }
 
-                var assembly = context.LoadFromAssemblyPath(managedPath);
-                if (linuxDb2Handle != IntPtr.Zero)
-                {
-                    try
-                    {
-                        // LD_LIBRARY_PATH is only read at process start, so the driver's "libdb2.so" import is pointed to the extracted library.
-                        NativeLibrary.SetDllImportResolver(assembly, (library, _, _) =>
-                            library.StartsWith("libdb2", StringComparison.Ordinal) ? linuxDb2Handle : IntPtr.Zero);
-                    }
-                    catch (InvalidOperationException)
-                    {
-                        // A resolver is already registered for the assembly.
-                    }
-                }
-
-                return assembly;
-            };
-
+            VerifyBoundDriver();
             initialized = true;
         }
+    }
+
+    private static Assembly LoadDriver(AssemblyLoadContext context, string managedPath)
+    {
+        Assembly assembly;
+        try
+        {
+            assembly = context.LoadFromAssemblyPath(managedPath);
+        }
+        catch (FileLoadException)
+        {
+            // A driver with the same name is already loaded in the context; VerifyBoundDriver checks whether it is usable.
+            return null;
+        }
+
+        if (linuxDb2Handle != IntPtr.Zero)
+        {
+            try
+            {
+                // LD_LIBRARY_PATH is only read at process start, so the driver's "libdb2.so" import is pointed to the extracted library.
+                NativeLibrary.SetDllImportResolver(assembly, (library, _, _) =>
+                    library.StartsWith("libdb2", StringComparison.Ordinal) ? linuxDb2Handle : IntPtr.Zero);
+            }
+            catch (InvalidOperationException)
+            {
+                // A resolver is already registered for the assembly.
+            }
+        }
+
+        return assembly;
+    }
+
+    // Fails early with a clear message when the Task would use an IBM.Data.Db2 built for another OS.
+    private static void VerifyBoundDriver()
+    {
+        var taskAssembly = typeof(DriverLoader).Assembly;
+        var reference = Array.Find(taskAssembly.GetReferencedAssemblies(), a => a.Name == DriverAssemblyName);
+        var context = AssemblyLoadContext.GetLoadContext(taskAssembly) ?? AssemblyLoadContext.Default;
+        Assembly bound;
+        try
+        {
+            bound = context.LoadFromAssemblyName(reference ?? new AssemblyName(DriverAssemblyName));
+        }
+        catch (Exception)
+        {
+            return;
+        }
+
+        var nativeLibrary = GetNativeLibraryName(bound);
+        var expected = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "db2app64.dll" : "libdb2.so";
+        if (nativeLibrary == null || nativeLibrary.Equals(expected, StringComparison.OrdinalIgnoreCase)) return;
+
+        throw new DllNotFoundException(
+            $"The Task is bound to an IBM.Data.Db2 built for another OS (it uses {nativeLibrary}, this OS needs {expected}). " +
+            $"Loaded from: '{bound.Location}' in load context '{context.Name}'. " +
+            "Make sure no other IBM.Data.Db2.dll is provided by the Agent or other Tasks in the same Process.");
+    }
+
+    private static string GetNativeLibraryName(Assembly driver)
+    {
+        var type = driver.GetType("IBM.Data.Db2.UnsafeNativeMethods+DB232", false);
+        return type?.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Select(m => m.GetCustomAttribute<DllImportAttribute>()?.Value)
+            .FirstOrDefault(v => v != null);
     }
 
     // Some hosts block loading libraries from Temp folders, so locations next to the Task and the Agent are tried first,
