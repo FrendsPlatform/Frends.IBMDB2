@@ -3,6 +3,7 @@ namespace Frends.IBMDB2.ExecuteQuery.Helpers;
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
@@ -15,6 +16,7 @@ internal static class DriverLoader
     private const string DriverAssemblyName = "IBM.Data.Db2";
     private static readonly object Lock = new();
     private static bool initialized;
+    private static IntPtr linuxDb2Handle;
 
     internal static void Initialize()
     {
@@ -25,43 +27,64 @@ internal static class DriverLoader
             if (initialized) return;
 
             var baseDir = Path.GetDirectoryName(typeof(DriverLoader).Assembly.Location) ?? AppContext.BaseDirectory;
-            var rid = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "win-x64" : "linux-x64";
 
+            // The driver expects the clidriver folder next to IBM.Data.Db2.dll, so it is loaded from the extracted folder.
             string managedPath;
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
-                // The driver expects clidriver\bin next to IBM.Data.Db2.dll, so it is loaded from the extracted folder.
-                var extracted = PrepareWindowsClidriver(baseDir);
+                var extracted = PrepareClidriver(baseDir, "win-x64", Path.Combine("clidriver", "bin", "db2app64.dll"), TryLoadWindows, required: true);
                 managedPath = Path.Combine(extracted, DriverAssemblyName + ".dll");
             }
             else
             {
-                managedPath = Array.Find(
-                    new[]
-                    {
-                        Path.Combine(baseDir, DriverAssemblyName + ".dll"),
-                        Path.Combine(baseDir, "runtimes", rid, "native", DriverAssemblyName + ".dll"),
-                    },
-                    File.Exists);
+                // Without the zip (e.g. in the test project) the driver resolves the libraries through LD_LIBRARY_PATH as before.
+                var extracted = PrepareClidriver(baseDir, "linux-x64", Path.Combine("clidriver", "lib", "libdb2.so"), TryLoadLinux, required: false);
+                managedPath = extracted != null
+                    ? Path.Combine(extracted, DriverAssemblyName + ".dll")
+                    : Array.Find(
+                        new[] { Path.Combine(baseDir, DriverAssemblyName + ".dll"), Path.Combine(baseDir, "runtimes", "linux-x64", "native", DriverAssemblyName + ".dll") },
+                        File.Exists);
             }
 
             AssemblyLoadContext.Default.Resolving += (context, name) =>
-                name.Name == DriverAssemblyName && managedPath != null
-                    ? context.LoadFromAssemblyPath(managedPath)
-                    : null;
+            {
+                if (name.Name != DriverAssemblyName || managedPath == null) return null;
+
+                var assembly = context.LoadFromAssemblyPath(managedPath);
+                if (linuxDb2Handle != IntPtr.Zero)
+                {
+                    try
+                    {
+                        // LD_LIBRARY_PATH is only read at process start, so the driver's "libdb2.so" import is pointed to the extracted library.
+                        NativeLibrary.SetDllImportResolver(assembly, (library, _, _) =>
+                            library.StartsWith("libdb2", StringComparison.Ordinal) ? linuxDb2Handle : IntPtr.Zero);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // A resolver is already registered for the assembly.
+                    }
+                }
+
+                return assembly;
+            };
 
             initialized = true;
         }
     }
 
-    // Some hosts block loading DLLs from user Temp folders, so locations next to the Task and the Agent are tried first,
+    // Some hosts block loading libraries from Temp folders, so locations next to the Task and the Agent are tried first,
     // and the first location where the driver really loads is used.
-    private static string PrepareWindowsClidriver(string baseDir)
+    private static string PrepareClidriver(string baseDir, string rid, string marker, Func<string, string, string> tryLoad, bool required)
     {
-        const string zipName = "clidriver-win-x64.zip";
+        var zipName = $"clidriver-{rid}.zip";
         var zipPath = Array.Find(
-            new[] { Path.Combine(baseDir, zipName), Path.Combine(baseDir, "runtimes", "win-x64", "native", zipName) },
-            File.Exists) ?? throw new FileNotFoundException($"Db2 clidriver package {zipName} was not found in {baseDir}.");
+            new[] { Path.Combine(baseDir, zipName), Path.Combine(baseDir, "runtimes", rid, "native", zipName) },
+            File.Exists);
+        if (zipPath == null)
+        {
+            if (!required) return null;
+            throw new FileNotFoundException($"Db2 clidriver package {zipName} was not found in {baseDir}.");
+        }
 
         var info = new FileInfo(zipPath);
         var version = $"{info.Length}-{info.LastWriteTimeUtc.Ticks}";
@@ -74,16 +97,14 @@ internal static class DriverLoader
         };
 
         var report = new System.Text.StringBuilder();
-        report.AppendLine($"Unable to load the IBM Db2 clidriver (db2app64.dll). Agent user: {Environment.UserDomainName}\\{Environment.UserName}.");
-        foreach (var root in roots)
+        report.AppendLine($"Unable to load the IBM Db2 clidriver ({rid}). Agent user: {Environment.UserDomainName}\\{Environment.UserName}.");
+        foreach (var root in roots.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var target = Path.Combine(root, version);
             try
             {
-                Extract(zipPath, target);
-                var binDir = Path.Combine(target, "clidriver", "bin");
-                AddToPath(binDir);
-                var failure = TryLoadWindowsClidriver(zipPath, target, binDir);
+                Extract(zipPath, target, marker);
+                var failure = tryLoad(zipPath, target);
                 if (failure == null) return target;
                 report.AppendLine($"--- {target}").Append(failure);
             }
@@ -96,9 +117,9 @@ internal static class DriverLoader
         throw new DllNotFoundException(report.ToString());
     }
 
-    private static void Extract(string zipPath, string target)
+    private static void Extract(string zipPath, string target, string marker)
     {
-        if (File.Exists(Path.Combine(target, "clidriver", "bin", "db2app64.dll"))) return;
+        if (File.Exists(Path.Combine(target, marker))) return;
 
         var temp = target + "." + Guid.NewGuid().ToString("N");
         ZipFile.ExtractToDirectory(zipPath, temp);
@@ -114,6 +135,36 @@ internal static class DriverLoader
         }
     }
 
+    // libdb2.so loads its XML helper libraries by name at runtime, so they are loaded from the extracted folder first.
+    private static string TryLoadLinux(string zipPath, string extracted)
+    {
+        var libDir = Path.Combine(extracted, "clidriver", "lib");
+        var report = new System.Text.StringBuilder();
+        foreach (var name in new[] { "libDB2xml4c.so.58", "libdb2clixml4c.so", "libdb2.so" })
+        {
+            try
+            {
+                var handle = NativeLibrary.Load(Path.Combine(libDir, name));
+                if (name == "libdb2.so") linuxDb2Handle = handle;
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine($"Cannot load {name}: {ex.Message}");
+            }
+        }
+
+        if (linuxDb2Handle != IntPtr.Zero) return null;
+
+        report.AppendLine("libdb2.so requires the system libraries libxml2.so.2 and libpam.so.0 (packages libxml2 and libpam0g/pam). Install them on the Agent host, e.g. with linux_install_db2_deps.sh.");
+        return report.ToString();
+    }
+
+    private static string TryLoadWindows(string zipPath, string extracted)
+    {
+        var binDir = Path.Combine(extracted, "clidriver", "bin");
+        AddToPath(binDir);
+        return TryLoadWindowsClidriver(zipPath, extracted, binDir);
+    }
     // Returns null when the driver loads, otherwise a detailed report (missing/removed files, failing DLLs and Win32 errors).
     private static string TryLoadWindowsClidriver(string zipPath, string extracted, string binDir)
     {

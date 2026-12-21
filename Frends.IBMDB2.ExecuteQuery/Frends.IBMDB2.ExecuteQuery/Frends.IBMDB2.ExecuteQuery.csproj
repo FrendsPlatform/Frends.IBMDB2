@@ -4,7 +4,7 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<ProcessorArchitecture>amd64</ProcessorArchitecture>
 		<LangVersion>Latest</LangVersion>
-		<Version>2.0.15</Version>
+		<Version>2.0.16</Version>
 		<Authors>Frends</Authors>
 		<Copyright>Frends</Copyright>
 		<Company>Frends</Company>
@@ -39,25 +39,25 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<!-- Compile-time only. Both managed drivers (Linux and Windows) are shipped from binaries\managed
+		<!-- Compile-time only. Both managed drivers (Linux and Windows) are shipped inside the clidriver zips
 		     and selected at runtime, so the package does not depend on the OS it was built on. -->
 		<PackageReference Include="Net.IBM.Data.Db2-lnx" Version="6.0.0.500" PrivateAssets="all" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<!-- The managed drivers must not be packed under runtimes/<rid>/lib: a RID-specific lib asset replaces the whole lib/net8.0 group, so the Task assembly itself would be dropped on RID-specific publish. -->
-		<None Include="binaries\managed\linux-x64\IBM.Data.Db2.dll" Pack="true" PackagePath="runtimes/linux-x64/native/" Link="runtimes\linux-x64\native\IBM.Data.Db2.dll">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
 		<None Include="binaries\linux_install_db2_deps.sh" Pack="true" PackagePath="/" />
 	</ItemGroup>
 
-	<!-- The Windows clidriver needs its folder structure (bin, cfg, msg, ...), but RID-specific publish flattens native assets. It is therefore packed as one zip and extracted by the Task at runtime. The Linux clidriver is installed from the repository with linux_install_db2_deps.sh. -->
-	<Target Name="ZipWindowsClidriver" BeforeTargets="_GetPackageFiles">
+	<!-- The clidriver needs its folder structure (bin, cfg, lib, msg, ...) and the managed driver next to it, but RID-specific publish
+	     flattens native assets. Each platform is therefore packed as one zip and extracted by the Task at runtime. -->
+	<Target Name="ZipClidrivers" BeforeTargets="_GetPackageFiles">
 		<Error Condition="!Exists('$(MSBuildProjectDirectory)/binaries/win-x64/clidriver/bin/db2app64.dll') Or !Exists('$(MSBuildProjectDirectory)/binaries/win-x64/IBM.Data.Db2.dll')" Text="The Windows IBM Db2 clidriver is incomplete in binaries/win-x64 (db2app64.dll missing). Make sure the binaries are committed and checked out." />
+		<Error Condition="!Exists('$(MSBuildProjectDirectory)/binaries/linux-x64/clidriver/lib/libdb2.so') Or !Exists('$(MSBuildProjectDirectory)/binaries/linux-x64/clidriver/bin') Or !Exists('$(MSBuildProjectDirectory)/binaries/linux-x64/IBM.Data.Db2.dll')" Text="The Linux IBM Db2 clidriver is incomplete in binaries/linux-x64. Make sure the binaries are committed and checked out." />
 		<ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)/binaries/win-x64" DestinationFile="$(IntermediateOutputPath)clidriver-win-x64.zip" Overwrite="true" />
+		<ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)/binaries/linux-x64" DestinationFile="$(IntermediateOutputPath)clidriver-linux-x64.zip" Overwrite="true" />
 		<ItemGroup>
 			<None Include="$(IntermediateOutputPath)clidriver-win-x64.zip" Pack="true" PackagePath="runtimes/win-x64/native/" />
+			<None Include="$(IntermediateOutputPath)clidriver-linux-x64.zip" Pack="true" PackagePath="runtimes/linux-x64/native/" />
 		</ItemGroup>
 	</Target>
 

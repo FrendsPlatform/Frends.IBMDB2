@@ -1,64 +1,44 @@
 #!/bin/bash
 
-# Installs the IBM Db2 clidriver libraries needed by Frends.IBMDB2.ExecuteQuery on a Linux Frends Agent.
-# Run as root. The agent is restarted at the end.
+# Installs the system libraries needed by the IBM Db2 clidriver of Frends.IBMDB2.ExecuteQuery on a Linux Frends Agent:
+# libxml2 (libxml2.so.2) and PAM (libpam.so.0). Most distributions already have them.
+# The clidriver itself is shipped in the Task package and extracted by the Task at runtime.
+# Run as root. No Agent restart is needed.
 
 if [ "$EUID" -ne 0 ]; then
   echo "Please run as root or use sudo"
   exit 1
 fi
 
-currentPath=$(dirname "$(readlink -f "$0")")
-sourcePath="$currentPath/linux-x64/clidriver"
-libsPath="/opt/frends-db2-clidriver"
-
-# libdb2.so depends on the system libxml2 (libxml2.so.2)
-if ! ldconfig -p | grep -q "libxml2.so.2"; then
-  echo "libxml2 not found, installing..."
+install_package() {
   if command -v apt-get >/dev/null 2>&1; then
-    apt-get update -qq && apt-get install -y -qq libxml2
+    apt-get update -qq && apt-get install -y -qq "$1"
   elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y libxml2
+    dnf install -y "$2"
   elif command -v yum >/dev/null 2>&1; then
-    yum install -y libxml2
+    yum install -y "$2"
   elif command -v zypper >/dev/null 2>&1; then
-    zypper --non-interactive install libxml2
+    zypper --non-interactive install "$2"
   else
-    echo "Could not detect a package manager. Please install libxml2 manually."
+    echo "Could not detect a package manager. Please install $2 manually."
     exit 1
   fi
-  if ! ldconfig -p | grep -q "libxml2.so.2"; then
-    echo "libxml2 installation failed. Please install libxml2 manually."
+}
+
+ensure_library() {
+  if ldconfig -p | grep -q "$1"; then
+    echo "$1 found"
+    return
+  fi
+  echo "$1 not found, installing..."
+  install_package "$2" "$3"
+  if ! ldconfig -p | grep -q "$1"; then
+    echo "$1 is still missing. Please install it manually."
     exit 1
   fi
-fi
+}
 
-if [[ ! -d "$sourcePath" ]]; then
-  echo "Source folder $sourcePath not found"
-  exit 1
-fi
+ensure_library "libxml2.so.2" "libxml2" "libxml2"
+ensure_library "libpam.so.0" "libpam0g" "pam"
 
-echo "Copying Db2 libraries from $sourcePath to $libsPath"
-rm -rf "$libsPath"
-mkdir -p "$libsPath"
-cp -r "$sourcePath"/. "$libsPath"/
-
-# The IBM managed driver looks for the clidriver in <path before first "/lib">/buildTransitive/clidriver/lib.
-# For the agent data directory /var/lib/frends-system-data/... this resolves to /var/buildTransitive/clidriver/lib.
-fallbackDir="/var/buildTransitive/clidriver"
-mkdir -p "$(dirname "$fallbackDir")"
-rm -rf "$fallbackDir"
-ln -sfn "$libsPath" "$fallbackDir"
-echo "Linked $fallbackDir -> $libsPath"
-
-# Add the library path to the agent's environment
-overrideDir="/etc/systemd/system/frends-agent.service.d"
-mkdir -p "$overrideDir"
-printf '[Service]\nEnvironment="LD_LIBRARY_PATH=%s/lib"\n' "$libsPath" > "$overrideDir/frends-db2.conf"
-
-echo "Reloading systemd..."
-systemctl daemon-reload
-
-echo "Restarting Frends Agent..."
-systemctl restart frends-agent
-echo "Success. Installation of Db2 libraries completed."
+echo "Success. The system libraries required by the IBM Db2 clidriver are installed."

@@ -12,18 +12,16 @@ You can install the Task via frends UI Task View.
 
 ### Native libraries (IBM Db2 clidriver)
 
-The IBM Db2 clidriver (taken unchanged from the `Net.IBM.Data.Db2` / `Net.IBM.Data.Db2-lnx` NuGet packages, v11.5.9) and the matching managed `IBM.Data.Db2` drivers for both platforms are kept in the `binaries` folder.
+The IBM Db2 clidriver (taken unchanged from the `Net.IBM.Data.Db2` / `Net.IBM.Data.Db2-lnx` NuGet packages, v11.5.9) and the matching managed `IBM.Data.Db2` drivers for both platforms are kept in the `binaries` folder. Each platform is packed as one zip (`runtimes/<rid>/native/clidriver-<rid>.zip`). At runtime the Task extracts it once and loads the driver from the first location where it can be loaded: `<Task folder>/db2-clidriver`, `<Agent folder>/db2-clidriver`, the common application data folder (`%ProgramData%` on Windows) and finally the temp folder. If none works, the error lists the reason for each location.
 
-- **Windows agents:** nothing to install. The Windows clidriver is packed as `runtimes/win-x64/native/clidriver-win-x64.zip`. At runtime the Task extracts it once and loads the driver from the first location where it can be loaded: `<Task folder>\db2-clidriver`, `<Agent folder>\db2-clidriver`, `%ProgramData%\frends-db2-clidriver` and finally `%TEMP%\frends-db2-clidriver`. If none works, the error lists the reason for each location. The Microsoft Visual C++ 2013 runtime DLLs are bundled.
-- **Linux agents:** the native libraries must be installed once per agent, because the agent doesn't search `runtimes/` for native libraries. Copy `binaries/linux_install_db2_deps.sh` and the `binaries/linux-x64` folder (it contains `clidriver`) to the agent host (keep them side by side) and run as root:
+- **Windows agents:** nothing to install. The Microsoft Visual C++ 2013 runtime DLLs are bundled.
+- **Linux agents:** nothing to install from the Task, and no `LD_LIBRARY_PATH` or Agent restart is needed. The driver requires the system libraries `libxml2.so.2` and `libpam.so.0`, which most distributions already have. If they're missing, the Task error says so. Install them with your package manager or run the bundled script (from the Task package or `binaries/`) as root:
 
   ```bash
   sudo bash linux_install_db2_deps.sh
   ```
 
-  The script copies the libraries to `/opt/frends-db2-clidriver`, links `/var/buildTransitive/clidriver` to it (a location the IBM driver looks for when the agent runs from `/var/lib/...`), sets `LD_LIBRARY_PATH` for `frends-agent` in a systemd drop-in (`/etc/systemd/system/frends-agent.service.d/frends-db2.conf`) and restarts the agent. The restart is needed because `LD_LIBRARY_PATH` is read only when the process starts.
-
-  The script also installs the system package `libxml2` (required by the driver) if it's missing. If the agent's data directory isn't under `/var/lib`, the link has to point to `<path before the first "/lib">/buildTransitive/clidriver` instead. Only one `LD_LIBRARY_PATH` setting is applied to the service, so if other tasks (e.g. SAP) set it in another drop-in, combine the paths in one `Environment` line.
+  Note that recent distributions (e.g. Ubuntu 25.10 and newer) no longer ship `libxml2.so.2`.
 
 ## Building
 
