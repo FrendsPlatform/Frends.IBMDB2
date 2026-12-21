@@ -1,7 +1,7 @@
 # Changelog
 
-## [2.0.12] - 2026-12-18
-- Fixed `DllNotFoundException` for the Db2 native libraries on Linux agents. The package built on Linux now ships both managed `IBM.Data.Db2` drivers and the Windows IBM Db2 clidriver (extracted at runtime); the correct driver is loaded based on the OS. The Linux clidriver is kept in the repository `binaries` folder and installed on agents with the script.
+## [2.0.14] - 2026-12-18
+- Fixed `DllNotFoundException` for the Db2 native libraries on Linux agents. The package built on Linux now ships both managed `IBM.Data.Db2` drivers and the Windows IBM Db2 clidriver (extracted at runtime next to the Task, with fallbacks); the correct driver is loaded based on the OS. The Linux clidriver is kept in the repository `binaries` folder and installed on agents with the script.
 - Added `linux_install_db2_deps.sh` for installing the native libraries on Linux agents (see README).
 
 ## [2.0.0] - 2026-10-25

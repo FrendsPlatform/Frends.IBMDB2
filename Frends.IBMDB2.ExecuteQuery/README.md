@@ -14,7 +14,7 @@ You can install the Task via frends UI Task View.
 
 The IBM Db2 clidriver (taken unchanged from the `Net.IBM.Data.Db2` / `Net.IBM.Data.Db2-lnx` NuGet packages, v11.5.9) and the matching managed `IBM.Data.Db2` drivers for both platforms are kept in the `binaries` folder.
 
-- **Windows agents:** nothing to install. The Windows clidriver is packed as `runtimes/win-x64/native/clidriver-win-x64.zip`. At runtime the Task extracts it once to `%TEMP%\frends-db2-clidriver\<version>` and loads the driver from there. The Microsoft Visual C++ 2013 runtime DLLs are bundled.
+- **Windows agents:** nothing to install. The Windows clidriver is packed as `runtimes/win-x64/native/clidriver-win-x64.zip`. At runtime the Task extracts it once and loads the driver from the first location where it can be loaded: `<Task folder>\db2-clidriver`, `<Agent folder>\db2-clidriver`, `%ProgramData%\frends-db2-clidriver` and finally `%TEMP%\frends-db2-clidriver`. If none works, the error lists the reason for each location. The Microsoft Visual C++ 2013 runtime DLLs are bundled.
 - **Linux agents:** the native libraries must be installed once per agent, because the agent doesn't search `runtimes/` for native libraries. Copy `binaries/linux_install_db2_deps.sh` and the `binaries/linux-x64` folder (it contains `clidriver`) to the agent host (keep them side by side) and run as root:
 
   ```bash
