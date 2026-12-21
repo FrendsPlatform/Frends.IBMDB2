@@ -23,6 +23,8 @@ lcov.info
 [Bb]uild/
 bld/
 [Bb]in/
+# IBM Db2 clidriver binaries must be committed
+!**/binaries/**/clidriver/bin/
 [Oo]bj/
 
 # Visual Studio 2015 cache/options directory
